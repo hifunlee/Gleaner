@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Not sandboxed: the app fetches article pages and writes exports anywhere you choose.
+	     The app group is the only channel to the (sandboxed) share extension. -->
+	<key>com.apple.security.application-groups</key>
+	<array><string>GLNRLOCAL1.io.github.gleaner.shared</string></array>
+</dict>
+</plist>
