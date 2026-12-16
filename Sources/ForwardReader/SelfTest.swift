@@ -104,7 +104,39 @@ enum SelfTest {
         let deleted = HTMLArticleParser.parse(html: "<p>该内容已被发布者删除</p>")
         if case .unavailable = deleted.outcome {} else { expect(false, "Deleted page must be marked unavailable") }
 
-        print("ALL SELF-TESTS PASSED (transcript EN/ZH + nested, ZIP, link classification, exporters, article HTML)")
+        // Copy as file: naming and the outbox
+        func shared(_ who: String, _ at: String) -> ArticleItem {
+            ArticleItem(dedupKey: UUID().uuidString, url: "https://example.com/a", sender: who, sharedAt: at)
+        }
+        let span = [shared("示例分享人", "2025-11-28 10:17"), shared("示例分享人", "2025-12-1 08:24"), shared("", "")]
+        expect(ExportFile.suggestedName(for: span) == "示例分享人分享_11-28至12-01_3篇.md",
+               "File name should carry sharer, date span and count: \(ExportFile.suggestedName(for: span))")
+        let crossYear = [shared("甲", "2025-12-31 09:00"), shared("乙", "2026年1月2日 10:00")]
+        expect(ExportFile.suggestedName(for: crossYear) == "甲等2人分享_2025-12-31至2026-01-02_2篇.md",
+               "Cross-year span: \(ExportFile.suggestedName(for: crossYear))")
+        expect(!ExportFile.suggestedName(for: [shared("a/b:c", "")]).contains("/"), "File name must not contain path separators")
+
+        let outbox = FileManager.default.temporaryDirectory.appendingPathComponent("gleaner-selftest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: outbox) }
+        for n in 0..<(ExportFile.outboxLimit + 3) {
+            _ = try? ExportFile.write(markdown: "# \(n)", name: "f\(n).md", outbox: outbox)
+        }
+        let kept = (try? FileManager.default.contentsOfDirectory(atPath: outbox.path)) ?? []
+        expect(kept.count == ExportFile.outboxLimit, "Outbox should keep the newest \(ExportFile.outboxLimit) files, has \(kept.count)")
+        let again = try? ExportFile.write(markdown: "# 新内容", name: "f0.md", outbox: outbox)
+        expect(again.flatMap { try? String(contentsOf: $0, encoding: .utf8) } == "# 新内容", "Same name should be replaced")
+
+        // Batch membership: a link shared again joins the new batch too; old drafts still decode
+        var member = ArticleItem(dedupKey: "k", url: "https://example.com/a", importLabel: "第一批")
+        expect(member.batchLabels == ["第一批"], "Draft without batches falls back to importLabel")
+        member.addBatch("第二批"); member.addBatch("第二批")
+        expect(member.batchLabels == ["第一批", "第二批"], "Re-shared link should list both batches once")
+        let oldJSON = try? JSONEncoder().encode([ArticleItem(dedupKey: "k", url: "https://example.com/a")])
+        var legacy = oldJSON.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        legacy = legacy.replacingOccurrences(of: #","batches":null"#, with: "")
+        expect((try? JSONDecoder().decode([ArticleItem].self, from: Data(legacy.utf8)))?.count == 1, "Drafts saved before batches existed must still load")
+
+        print("ALL SELF-TESTS PASSED (transcript EN/ZH + nested, ZIP, link classification, exporters, article HTML, copy as file)")
         exit(0)
     }
 }

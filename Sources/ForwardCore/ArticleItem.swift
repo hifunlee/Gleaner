@@ -64,6 +64,21 @@ public struct ArticleItem: Identifiable, Codable, Equatable, Sendable {
     /// Nested 聊天记录 labels + the import it came from
     public var context: [String]
     public var importLabel: String
+    /// Every import (batch) this link arrived in, oldest first. Optional so drafts saved by
+    /// earlier versions still decode; use `batchLabels` to read it.
+    public var batches: [String]? = nil
+
+    public var batchLabels: [String] {
+        if let batches, !batches.isEmpty { return batches }
+        return importLabel.isEmpty ? [] : [importLabel]
+    }
+
+    public mutating func addBatch(_ label: String) {
+        guard !label.isEmpty else { return }
+        var list = batchLabels
+        if !list.contains(label) { list.append(label) }
+        batches = list
+    }
 
     public init(
         id: UUID = UUID(),

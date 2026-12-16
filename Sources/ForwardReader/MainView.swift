@@ -53,11 +53,29 @@ struct MainView: View {
             .labelsHidden()
             .frame(width: 220)
 
+            Picker("批次", selection: $vm.batchFilter) {
+                Text("全部批次（\(vm.articles.count)）").tag(String?.none)
+                if !vm.batchChoices.isEmpty { Divider() }
+                ForEach(vm.batchChoices, id: \.label) { choice in
+                    Text("\(choice.label)（\(choice.count)）").tag(String?.some(choice.label))
+                }
+            }
+            .labelsHidden()
+            .frame(maxWidth: 280)
+            .help("按每次转发过来的批次查看；新转发进来会自动切到该批次，复制和导出都只针对当前看到的内容")
+
             Spacer()
 
-            Button(action: vm.copyAllMarkdown) {
-                Label("复制全部 (Markdown)", systemImage: "doc.on.doc")
+            Button(action: vm.copyAllAsFile) {
+                Label("复制为文件", systemImage: "doc.badge.arrow.up")
             }
+            .help("把当前列表生成一个 Markdown 文件放进剪贴板，在微信等聊天窗口按 ⌘V 即可作为附件发送，不受文字长度限制（⇧⌘F）")
+            .disabled(vm.filteredArticles.isEmpty)
+
+            Button(action: vm.copyAllMarkdown) {
+                Label("复制文本", systemImage: "doc.on.doc")
+            }
+            .help("把当前列表的 Markdown 文本复制到剪贴板（⇧⌘C）。内容很长时聊天软件可能拒绝粘贴，请改用「复制为文件」")
             .disabled(vm.filteredArticles.isEmpty)
 
             Menu {

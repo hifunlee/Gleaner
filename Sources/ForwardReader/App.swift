@@ -39,8 +39,12 @@ struct WeChatZipReaderApp: App {
                     .keyboardShortcut("v", modifiers: [.command, .shift])
             }
             CommandMenu("导出") {
-                Button("复制全部 (Markdown)", action: vm.copyAllMarkdown)
+                Button("复制为文件", action: vm.copyAllAsFile)
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
+                Button("复制文本 (Markdown)", action: vm.copyAllMarkdown)
                     .keyboardShortcut("c", modifiers: [.command, .shift])
+                Button("在访达中显示已复制的文件", action: vm.revealOutbox)
+                Divider()
                 Button("导出 Markdown 合集…", action: vm.exportCombinedMarkdown)
                 Button("按篇导出 Markdown…", action: vm.exportMarkdownFolder)
                 Button("导出 Excel…", action: vm.exportExcel)

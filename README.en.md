@@ -18,13 +18,17 @@ scripts/build_app.sh --install
 open "$HOME/Applications/拾文.app"
 ```
 
-The script builds and signs the app locally, then registers its share extension. It stops if the destination already exists. Quit and move any previous copy before updating. Omit `--install` to build in `dist/` only.
+The script builds and signs the app locally, then registers its share extension. It stops if the destination already exists. Quit and move any previous copy before updating. Omit `--install` to build in `dist.noindex/` only (the suffix keeps Spotlight from listing a second copy).
 
 ## Try it offline
 
 Drop [the sample transcript](examples/reading-list.txt) into an empty list. The three links should become two entries after deduplication. Search for **阿青** and export to Excel to get a single row. The sample contains only fictional senders and example.org links.
 
 In WeChat for Mac, select messages and choose the combined forwarding option, then **Other Apps → 拾文**. If the extension is missing, open the installed app once and check the sharing extensions in System Settings. Export formats vary across WeChat versions. You can also use ⌘O to open files or ⇧⌘V to paste text.
+
+Each share or file you import becomes a batch. A new share switches the list to its batch, and copying or exporting applies to what is shown. Use the batch menu to switch back to all items.
+
+**Copy as file** (⇧⌘F) writes the current list to a Markdown file and puts the file on the clipboard. Press ⌘V in a chat window to send it as an attachment, which avoids chat apps rejecting very long pasted text. Files are kept in `~/Library/Application Support/Gleaner/Outbox/`, newest 20 only.
 
 ## Privacy and limits
 
@@ -37,7 +41,7 @@ Imported WeChat public account links **automatically trigger network requests**.
 ```bash
 scripts/build_app.sh
 scripts/check.sh
-dist/拾文.app/Contents/MacOS/WeChatZipReader --parse examples/reading-list.txt
+dist.noindex/拾文.app/Contents/MacOS/WeChatZipReader --parse examples/reading-list.txt
 ```
 
 The checks run offline. The parser prints sender names and original URLs. Use synthetic inputs when reporting issues and include the macOS and WeChat versions. Never post private chats, personal links or draft files.

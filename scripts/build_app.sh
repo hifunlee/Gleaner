@@ -1,17 +1,17 @@
 #!/bin/bash
-# Builds dist/拾文.app with the share extension inside it.
+# Builds dist.noindex/拾文.app with the share extension inside it.
 #
 #   scripts/build_app.sh            # build + sign (ad-hoc)
 #   scripts/build_app.sh --install  # also copy to ~/Applications and register the
 #                                   # extension, so WeChat's 其他应用 list shows it
 #
 # The extension is only discovered inside an installed app that Launch Services has
-# indexed; running the bundle from ./dist leaves pluginkit nothing to register.
+# indexed; running the bundle from ./dist.noindex leaves pluginkit nothing to register.
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 APP_NAME="拾文"
-APP="$ROOT/dist/$APP_NAME.app"
+APP="$ROOT/dist.noindex/$APP_NAME.app"  # .noindex keeps Spotlight from listing a second 拾文
 APPEX="$APP/Contents/PlugIns/ForwardShare.appex"
 IDENTITY="${IDENTITY:--}"   # ad-hoc unless a code-signing identity is given
 

@@ -1,6 +1,7 @@
 .build/
 .swiftpm/
 dist/
+dist.noindex/
 *.app
 .DS_Store
 DerivedData/

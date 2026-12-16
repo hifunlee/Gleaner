@@ -29,6 +29,10 @@ final class AppViewModel: ObservableObject {
     @Published var selectedArticleID: UUID?
     @Published var searchQuery = ""
     @Published var kindFilter: KindFilter = .all
+    /// nil = all batches; otherwise one import label (e.g. 「示例分享人 · 2025-11-28 ~ 2025-12-1」)
+    @Published var batchFilter: String?
+    /// Import labels, most recent first (persisted so the order survives restarts)
+    @Published private(set) var batchOrder: [String] = UserDefaults.standard.stringArray(forKey: "Gleaner.BatchOrder") ?? []
     @Published var imports: [ImportRecord] = []
     @Published var statusMessage = "在微信里对聊天记录「多选 → 合并转发 → 其他应用 → 拾文」，或把导出的 .txt / .zip 拖进来。"
     @Published var isStatusWarning = false
@@ -55,12 +59,28 @@ final class AppViewModel: ObservableObject {
 
     // MARK: - Derived
 
+    /// Batches that still have items, newest first; labels from older drafts that were never
+    /// recorded in `batchOrder` follow in list order.
+    var batchChoices: [(label: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        var firstSeen: [String] = []
+        for item in articles {
+            for label in item.batchLabels {
+                if counts[label] == nil { firstSeen.append(label) }
+                counts[label, default: 0] += 1
+            }
+        }
+        let ordered = batchOrder.filter { counts[$0] != nil } + firstSeen.reversed().filter { !batchOrder.contains($0) }
+        return ordered.map { ($0, counts[$0] ?? 0) }
+    }
+
     var filteredArticles: [ArticleItem] {
+        let inBatch = batchFilter.map { label in articles.filter { $0.batchLabels.contains(label) } } ?? articles
         let byKind: [ArticleItem]
         switch kindFilter {
-        case .all: byKind = articles
-        case .wechat: byKind = articles.filter { $0.kind == .wechatArticle }
-        case .other: byKind = articles.filter { $0.kind != .wechatArticle }
+        case .all: byKind = inBatch
+        case .wechat: byKind = inBatch.filter { $0.kind == .wechatArticle }
+        case .other: byKind = inBatch.filter { $0.kind != .wechatArticle }
         }
         let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return byKind }
@@ -141,6 +161,8 @@ final class AppViewModel: ObservableObject {
                 if articles[idx].title.isEmpty { articles[idx].title = link.title }
                 if articles[idx].sender.isEmpty { articles[idx].sender = link.sender; articles[idx].sharedAt = link.sentAt }
                 if articles[idx].fetchState.isErrorOrWarning && articles[idx].isFetchable { triggerFetch(for: articles[idx].id) }
+                // Shared again in this forward: it belongs to this batch too
+                articles[idx].addBatch(label)
                 continue
             }
             let item = ArticleItem(
@@ -154,12 +176,20 @@ final class AppViewModel: ObservableObject {
                 context: link.context,
                 importLabel: label
             )
-            articles.append(item)
+            var stamped = item
+            stamped.addBatch(label)
+            articles.append(stamped)
             firstNew = firstNew ?? item.id
             added += 1
             if item.isFetchable { triggerFetch(for: item.id) }
         }
         imports.insert(ImportRecord(label: label, date: Date(), total: loaded.links.count, added: added), at: 0)
+        if !loaded.links.isEmpty {
+            // Show just this forward, so 「复制为文件」 hands over exactly what was shared
+            batchOrder = [label] + batchOrder.filter { $0 != label }
+            UserDefaults.standard.set(Array(batchOrder.prefix(200)), forKey: "Gleaner.BatchOrder")
+            batchFilter = label
+        }
         if let firstNew { selectedArticleID = firstNew }
         persist()
 
@@ -244,6 +274,7 @@ final class AppViewModel: ObservableObject {
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         articles.removeAll()
         imports.removeAll()
+        batchFilter = nil
         selectedArticleID = nil
         persist()
         setStatus("已清空。", warning: false)
@@ -257,6 +288,38 @@ final class AppViewModel: ObservableObject {
         guard !items.isEmpty else { return }
         writeClipboard(ArticleExporter.buildCombinedMarkdown(items: items))
         setStatus("已复制 \(items.count) 篇的标题与正文（Markdown）。", warning: false)
+    }
+
+    /// Writes the combined Markdown to a file and puts the file itself on the clipboard.
+    /// Pasting it into WeChat sends an attachment, which avoids WeChat's limit on long text.
+    func copyAllAsFile() {
+        let items = exportItems
+        guard !items.isEmpty else { return }
+        do {
+            let url = try ExportFile.write(
+                markdown: ArticleExporter.buildCombinedMarkdown(items: items),
+                name: ExportFile.suggestedName(for: items),
+                outbox: Self.outboxDirectory
+            )
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.writeObjects([url as NSURL])
+            setStatus("已复制文件「\(url.lastPathComponent)」（\(items.count) 篇），到微信里按 ⌘V 粘贴为附件。", warning: false)
+        } catch {
+            setStatus("生成文件失败：\(error.localizedDescription)", warning: true)
+        }
+    }
+
+    /// Show the outbox in Finder (where copied files live)
+    func revealOutbox() {
+        let dir = Self.outboxDirectory
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        NSWorkspace.shared.activateFileViewerSelecting([dir])
+    }
+
+    static var outboxDirectory: URL {
+        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
+        return appSupport.appendingPathComponent("Gleaner/Outbox", isDirectory: true)
     }
 
     func copyMarkdown(_ item: ArticleItem) {
