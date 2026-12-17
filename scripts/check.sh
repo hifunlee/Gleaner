@@ -2,7 +2,7 @@
 # Offline checks for an assembled, locally signed app. No installation or live requests.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-APP="dist/拾文.app"
+APP="dist.noindex/拾文.app"
 EXT="$APP/Contents/PlugIns/ForwardShare.appex"
 BIN="$APP/Contents/MacOS/WeChatZipReader"
 for bundle in "$APP" "$EXT"; do
